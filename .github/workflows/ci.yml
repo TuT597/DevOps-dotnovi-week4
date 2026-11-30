@@ -15,6 +15,9 @@ jobs:
   test:
     name: Test & Quality
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 24]
 
     services:
       postgres:
@@ -32,6 +35,18 @@ jobs:
           - 5432:5432
 
     steps:
+      - name: Extra thing
+        uses: actions/setup-node@v6
+        with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        run: npm test
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v6
+        with:
+        files: ./coverage/lcov.info
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -99,6 +114,10 @@ jobs:
   security-scan:
     name: Security Scan
     runs-on: ubuntu-latest
+    
+    on:
+      schedule:
+      - cron: '0 2 * * *'  # Daily at 2 AM
 
     steps:
       - name: Checkout code
@@ -116,3 +135,20 @@ jobs:
       - name: Run npm audit
         run: npm audit --audit-level=high
         continue-on-error: true
+      
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+      - run: npm audit --audit-level=moderate
+
+
+
+  deploy:
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Deploy to production
+        run: echo "Deploying..."
